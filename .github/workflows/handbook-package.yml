@@ -1,0 +1,63 @@
+name: Handbook package
+
+# Builds the Debian package amade-app-handbook (the Application Developer's Handbook for reading offline, docs/handbook/package-deb.sh)
+# of a release and attaches it to that GitHub Release, where the apt repository apt.amadeos.eu collects it like
+# every other .deb of a stable release. Installed systems then get each new edition as an update.
+# Build calls it after its release job; run it by hand (Actions > Handbook package > Run workflow) for a
+# release that has no package yet. The chapters quote code from other repositories: they are cloned next to
+# amade-commons at the commits handbook.yml of that release pins, as for the published book.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The released version, without the v of the tag (for example 1.3.2)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The released version, without the v of the tag (for example 1.3.2)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ inputs.version }}
+          path: amade-commons
+      - name: Check out the repositories the chapters quote
+        run: |
+          # Every "repository: amadeos-eu/<name>" checkout in handbook.yml, at the commit its env block pins.
+          awk '
+              /^  [A-Z_]+_COMMIT:/ { name = $1; sub(":", "", name); commit[name] = $2 }
+              /repository: amadeos-eu\// { repo = $2; sub("amadeos-eu/", "", repo) }
+              /ref: \$\{\{ env\.[A-Z_]+_COMMIT \}\}/ && repo != "" {
+                  name = $0; sub(/.*env\./, "", name); sub(/ .*/, "", name)
+                  print repo, commit[name]; repo = ""
+              }' amade-commons/.github/workflows/handbook.yml |
+          while read -r name commit; do
+              echo "$name $commit"
+              git clone --quiet --filter=blob:none --no-checkout "https://github.com/amadeos-eu/$name" "$name"
+              # A pinned commit that no branch holds any more is fetched by its hash.
+              git -C "$name" cat-file -e "$commit^{commit}" 2>/dev/null || git -C "$name" fetch --quiet origin "$commit"
+              git -C "$name" checkout --quiet --detach "$commit"
+          done
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install MkDocs
+        run: pip install -r amade-commons/docs/handbook/requirements.txt
+      - name: Build the package
+        run: amade-commons/docs/handbook/package-deb.sh "$VERSION" "$RUNNER_TEMP/deb"
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSION" "$RUNNER_TEMP"/deb/*.deb --clobber --repo "$GITHUB_REPOSITORY"
