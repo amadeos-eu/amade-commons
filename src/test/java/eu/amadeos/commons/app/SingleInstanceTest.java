@@ -82,4 +82,27 @@ class SingleInstanceTest {
         Path fallback = SingleInstance.socketPath("amade-screenshot", Map.of());
         assertTrue(fallback.getFileName().toString().endsWith("-amade-screenshot.socket"));
     }
+
+    @Test
+    void aStartThatRunsOnItsOwnDoesNotListen() {
+        try (SingleInstance none = SingleInstance.none()) {
+            assertFalse(none.isListening());
+            none.listen(request -> {
+                throw new AssertionError("nobody can reach it");
+            });
+        }
+    }
+
+    @Test
+    void aProgramWithoutAWindowLetsTheNextStartRunItself() throws Exception {
+        Path socket = dir.resolve("app.socket");
+        LinkedBlockingQueue<SingleInstance.Request> received = new LinkedBlockingQueue<>();
+        try (SingleInstance first = SingleInstance.claim(socket, List.of(), WAIT).orElseThrow().offEdt()) {
+            first.listen(received::add, () -> false);
+            Optional<SingleInstance> second = SingleInstance.claim(socket, List.of(), WAIT);
+            assertTrue(second.isPresent(), "the second start opens its own window");
+            assertFalse(second.get().isListening(), "the first one keeps the socket");
+            assertTrue(received.isEmpty());
+        }
+    }
 }
