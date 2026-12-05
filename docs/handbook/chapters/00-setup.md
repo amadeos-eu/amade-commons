@@ -129,6 +129,67 @@ The test report is in `build/reports/tests/test/index.html`: open it in a browse
 !!! tip "Tip"
     `./gradlew tasks` lists everything the build can do. The ones you will use most: `run`, `test`, `jar` (a single runnable jar in `build/libs/`) and `deb` (a Debian package).
 
+## More tools: an IDE, Claude and GitHub
+
+Only the JDK and Git are needed to build. For daily work most developers add an IDE, an AI assistant and the GitHub command line. None of them is part of the amadeOS image: normal users do not need them, so you install them yourself.
+
+| Tool | What for |
+|---|---|
+| **VS Code** or **IntelliJ IDEA** | editing, running, debugging (Eclipse works too) |
+| **Claude** (desktop app) and **Claude Code** (terminal) | an AI assistant that reads the code, explains it, writes changes and runs the build |
+| **GitHub CLI** (`gh`), **OpenSSH**, **GnuPG** | pull requests from the terminal, SSH keys for `git push`, signed commits |
+
+=== "amadeOS, Debian, Ubuntu"
+
+    ```bash
+    sudo apt install gh openssh-client gnupg curl
+    ```
+
+    **VS Code**: download the `.deb` from [code.visualstudio.com](https://code.visualstudio.com/download) and install it with `sudo apt install ./code_*.deb`. Answer *Yes* when it asks to add Microsoft's repository: VS Code then updates with the rest of the system.
+
+    **IntelliJ IDEA**: install the [JetBrains Toolbox App](https://www.jetbrains.com/toolbox-app/) (a `.tar.gz`: unpack it and start `jetbrains-toolbox`), then IntelliJ IDEA from it.
+
+    **Claude desktop app** (from [Anthropic's apt repository](https://code.claude.com/docs/en/desktop-linux)):
+
+    ```bash
+    sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
+    echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" | sudo tee /etc/apt/sources.list.d/claude-desktop.list
+    sudo apt update && sudo apt install claude-desktop
+    ```
+
+    **Claude Code** in the terminal: `curl -fsSL https://claude.ai/install.sh | bash`, then `claude` in the project folder.
+
+=== "Windows"
+
+    In PowerShell:
+
+    ```powershell
+    winget install GitHub.cli Microsoft.VisualStudioCode JetBrains.Toolbox
+    irm https://claude.ai/install.ps1 | iex
+    ```
+
+    The last line installs Claude Code; the **Claude desktop app** comes from [claude.ai/download](https://claude.ai/download). Git for Windows (installed above) already brings OpenSSH and GnuPG, and Claude Code uses its Git Bash.
+
+=== "macOS"
+
+    ```bash
+    brew install gh
+    brew install --cask visual-studio-code jetbrains-toolbox claude
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+
+Then sign in once and give GitHub your SSH key:
+
+```bash
+ssh-keygen -t ed25519          # accept the defaults, choose a passphrase
+gh auth login                  # GitHub.com, SSH, upload the key it found
+```
+
+In VS Code, `code --install-extension vscjava.vscode-java-pack` adds the Java extensions of the next section, and `code --install-extension anthropic.claude-code` puts Claude Code into the editor.
+
+!!! warning "Pitfall: \"no system keyring available\""
+    The Claude app, VS Code, `gh` and browsers keep their sign-ins in the desktop's keyring (on amadeOS: gnome-keyring, unlocked by the login password). After a new installation, do not copy `~/.local/share/keyrings` from a backup of the old system: that keyring still has the old password, the login cannot unlock it, and the programs report that no keyring is available. If it happened, unlock it once in *Settings → Passwords* with the old password and change it to the login password, then restart the program.
+
 ## Opening the project in an IDE
 
 Open the folder `amade-pad` in your IDE and let it **import it as a Gradle project**. The IDE then reads `build.gradle`, finds amade-commons next door and knows every class, in both repositories.
