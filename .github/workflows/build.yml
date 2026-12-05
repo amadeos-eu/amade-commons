@@ -56,42 +56,6 @@ jobs:
         with:
           version: ${{ needs.test.outputs.version }}
 
-  # Only on main, after the release job published vX.Y.Z: the Application Developer's Handbook as the
-  # Debian package amade-app-handbook, attached to that release, where apt.amadeos.eu collects it. A job of
-  # its own, so a handbook that does not build never holds up the release; it can be re-run alone.
-  handbook:
-    needs: [test, release]
-    if: needs.test.outputs.channel == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # The package version carries the date of the last commit to docs/handbook.
-          fetch-depth: 0
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '25'
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Install MkDocs
-        run: pip install -r docs/handbook/requirements.txt
-      # package-deb.sh fetches the applications at the commits pinned in handbook.yml next to this checkout.
-      - name: Build amade-app-handbook
-        run: ./gradlew handbookDeb --no-daemon -PappVersion=${{ needs.test.outputs.version }}
-      - name: Attach it to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          dpkg-deb --info build/distributions/amade-app-handbook_*.deb
-          gh release upload "v${{ needs.test.outputs.version }}" build/distributions/amade-app-handbook_*.deb --clobber
-
   # Only on main, after the release job tagged vX.Y.Z: the library to Maven Central as eu.amadeos:amade-commons.
   # Account, signing key and the five secrets: chapter 8 of the amadeOS Betriebshandbuch. Without the secrets
   # the job only says so, so a release still goes through before Central is set up.
