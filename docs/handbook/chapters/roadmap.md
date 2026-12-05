@@ -54,4 +54,4 @@ The handbook grows with the applications: a chapter is written for an applicatio
 
 ### Appendices
 
-Swing and Motif pitfalls and a glossary. Packaging, first planned as an appendix, became [chapter 50](50-packaging.md).
+Written: [Mobile Apps for Android and iOS](appendix-mobile.md), the Android SDK, the emulator with KVM, a phone over USB, Flutter and Ionic + Capacitor + Angular on amadeOS. Planned: Swing and Motif pitfalls and a glossary. Packaging, first planned as an appendix, became [chapter 50](50-packaging.md).

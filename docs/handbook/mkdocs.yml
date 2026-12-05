@@ -129,4 +129,6 @@ nav:
       - 83. Label Printer: 83-labelprinter.md
   - "Part VIII: Talking to Other Computers":
       - 90. Calls: 90-calls.md
+  - Appendices:
+      - Mobile Apps for Android and iOS: appendix-mobile.md
   - The Road Ahead: roadmap.md
