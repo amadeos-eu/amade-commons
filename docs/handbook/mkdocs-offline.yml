@@ -11,5 +11,9 @@ use_directory_urls: false
 plugins:
   - search
   - offline
-  - privacy
+  # The fonts and scripts the pages load from the web are checked in under offline-assets/ (the plugin's
+  # cache, kept in git): the build downloads nothing and works without a network. To update them,
+  # delete the folder, build once with a network and commit what the plugin downloaded.
+  - privacy:
+      cache_dir: offline-assets
   - glightbox
