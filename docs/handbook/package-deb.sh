@@ -7,9 +7,10 @@
 # Usage: docs/handbook/package-deb.sh VERSION OUTPUT_DIR
 #
 # Like the published handbook it includes code from the application repositories (amade-pad, ...),
-# which must be checked out next to amade-commons. The excerpts are taken at the commits pinned in
+# which are expected next to amade-commons. The excerpts are taken at the commits pinned in
 # .github/workflows/handbook.yml, as CI does, not from the checkouts as they are: an application's
-# main branch may already have moved or removed code a chapter shows. Missing commits are fetched.
+# main branch may already have moved or removed code a chapter shows. Missing commits are fetched, and a
+# repository that is not checked out at all (the release job of build.yml) is fetched at its pinned commit only.
 # MkDocs comes from requirements.txt, installed into .venv here if no complete mkdocs is on the PATH. Prints the
 # path of the package as its last line.
 set -euo pipefail
@@ -49,8 +50,11 @@ mkdir -p "$sources/amade-commons"
 tar -C "$commons_dir" --exclude=.venv --exclude=site -cf - docs src | tar -C "$sources/amade-commons" -xf -
 while read -r repo commit; do
     if [ ! -d "$parent_dir/$repo/.git" ]; then
-        echo "$repo is not checked out next to amade-commons ($parent_dir/$repo)" >&2
-        exit 1
+        # Not checked out (as in the release job of build.yml): only the pinned commit is fetched.
+        echo "Fetching $repo at $commit into $parent_dir/$repo" >&2
+        git init --quiet "$parent_dir/$repo"
+        git -C "$parent_dir/$repo" remote add origin "https://github.com/amadeos-eu/$repo.git"
+        git -C "$parent_dir/$repo" fetch --quiet --depth 1 origin "$commit"
     fi
     if ! git -C "$parent_dir/$repo" cat-file -e "$commit^{commit}" 2>/dev/null; then
         git -C "$parent_dir/$repo" fetch --quiet origin "$commit"
