@@ -47,7 +47,7 @@ env:
   # Part VIII.
   CALL_COMMIT: 945ddede7b0b3676eba1f6f23fe853544393f0a4
   # Part VI: the desktop modules.
-  AMADEOS_SYSTEM_COMMIT: 5581c242c827bea69f8247ef5003030074c2a0bb
+  AMADEOS_SYSTEM_COMMIT: d2542faed59087a7726b41ff2d223b12e9a92055
   # Chapter 51: the version and release scripts.
   AMADEOS_CI_COMMIT: c5d64042b79c899bb73df6034dbe366bc06e782a
 

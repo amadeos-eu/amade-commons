@@ -18,6 +18,7 @@ Every application of this book follows the desktop theme ([chapter 42](42-look.m
 - The computer's clock through `timedatectl`, and formats of dates and numbers apart from the language.
 - Desktop shortcuts the window manager grabs from a file, and reading a key combination that another client has grabbed.
 - Accessibility with XKB's AccessX controls, Xcursor themes and a high contrast palette.
+- Handing the desktop's settings to GTK and Java programs that are already running, through an XSETTINGS daemon.
 
 ## Pages, a sidebar and a search
 
@@ -195,11 +196,37 @@ Cursors from X's cursor font have no name, so XFixes cannot reach them. That is 
 
 The third detail came with the first real laptop. Without `Xcursor.size`, `libXcursor` derives a size from `Xft.dpi` or, without that either, from the screen: the shorter side divided by 48. On a 2560 × 1600 screen that is 33, so the classic theme's doubled 32-pixel pictures were drawn, a blocky pointer twice the intended size. `amadeos-settings input` therefore sets the resources at every login, also when the user never chose a pointer.
 
-GTK does not ask the X resources alone. Without an XSETTINGS daemon it reads `gtk-cursor-theme-name` and `gtk-cursor-theme-size` from `settings.ini`, so *Apply* sets these two keys in the `[Settings]` group of `~/.config/gtk-3.0` and `gtk-4.0` and leaves the other lines alone; Flatpak programs ask the GNOME settings through the settings portal, which `gsettings` sets without complaint when it is missing:
+GTK does not ask the X resources alone. It takes the pointer from the XSETTINGS daemon (next section) and, when none runs, reads `gtk-cursor-theme-name` and `gtk-cursor-theme-size` from `settings.ini`, so *Apply* sets these two keys in the `[Settings]` group of `~/.config/gtk-3.0` and `gtk-4.0` and leaves the other lines alone; Flatpak programs ask the GNOME settings through the settings portal, which `gsettings` sets without complaint when it is missing:
 
 ```java title="amadeos-system · settings/input/ToolkitPointerFiles.java"
 --8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/input/ToolkitPointerFiles.java:gtk-settings"
 ```
+
+## GTK and Java programs: an XSETTINGS daemon
+
+Programs of other toolkits do not read `theme.conf`. On the X server they share one channel for desktop settings, the *XSETTINGS* protocol: a daemon owns the selection `_XSETTINGS_S0` and publishes a list of named values in a property of its window; GTK 3 and 4, Java's AWT and Qt with its GTK platform theme read the list at start and listen for changes. amadeOS ran no such daemon for a long time. The consequences were small but everywhere: Swing drew text without smoothing until the launchers got `-Dawt.useSystemAAFontSettings=on` ([chapter 50](50-packaging.md)), GTK programs stayed light under a dark desktop, and `settings.ini` reached only programs started afterwards.
+
+The session now runs `xsettingsd`, a daemon of 80 KB that reads its values from a text file and reloads it on `SIGHUP`. `/etc/amadeos/autostart.d/12-amadeos-xsettings` first lets `amadeos-settings xsettings` write `~/.config/amadeos/xsettingsd.conf`, then keeps the daemon running; it gives up when another XSETTINGS manager already owns the display. The values come from the Settings' own files, gathered in a pure record:
+
+```java title="amadeos-system · settings/xsettings/ToolkitSettings.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/xsettings/ToolkitSettings.java:xsettingsd"
+```
+
+The GTK theme follows the colours of the look. GTK has Adwaita and its high contrast themes built in; the name `Adwaita-dark` it finds only with the small package `gnome-themes-extra-data`, whose GTK 3 theme is a single line that loads GTK's built-in dark Adwaita:
+
+```java title="amadeos-system · settings/xsettings/ToolkitSettings.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/xsettings/ToolkitSettings.java:gtk-theme"
+```
+
+`XSettingsSync.update()` writes the file through a temporary one, so the daemon never reads half of it, sets the same keys in GTK's `settings.ini` for the time no daemon runs, tells GTK 4 and the desktop portals through `gsettings` whether to be dark, and signals the user's own daemon:
+
+```java title="amadeos-system · settings/xsettings/XSettingsSync.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/xsettings/XSettingsSync.java:update"
+```
+
+Settings calls it after every change a toolkit follows: a `ThemeManager` listener covers the palette, the look and the font size, `InputApplier` the pointer and the double-click time. An open GTK window then switches between light and dark and takes the new font size while the user watches; a running Java program sees the new values as desktop properties (`gnome.Net/ThemeName`, `awt.font.desktophints`). `settings.ini` stays as the fallback, but while the daemon runs its values win for every key it has, and a key it leaves out falls back to GTK's default, not to the file. That is why the record carries every key the desktop cares about, and the test checks the whole file.
+
+What the daemon cannot do is scale. GTK takes `Gdk/WindowScalingFactor` only as a whole number, and Java on X11 too: `-Dsun.java2d.uiScale=1.5` gives a factor of 1, only 2 or 3 change anything. Scaling for screens with many pixels therefore needs more than one more key: a whole factor for the toolkits, the window manager and the panel, and the rest through the font resolution `Xft.dpi`.
 
 ## Backdrop and screen
 
@@ -522,5 +549,6 @@ Everything with a name asks it: `SettingsCategory.label()` reads `category.keybo
 - Settings of the X server are files first and commands second, so the session can apply them again at every login.
 - Desktop shortcuts are data: an enum of actions, a file of differences, and grabs the window manager takes anew when the file changes; a dialog reads grabbed keys through an active keyboard grab on its own X connection.
 - Accessibility uses what X already has: AccessX through `xkbset`, the pointer through Xcursor resources, high contrast as a palette.
+- GTK and Java programs follow the desktop through XSETTINGS: Settings writes the configuration of `xsettingsd` and signals it, so running programs change at once.
 - The Display page sets all monitors in one `xrandr` call, saves only a layout the user kept within 15 seconds, one per set of monitors; the window manager and the panel follow the new root size themselves.
 - Without Guice, a small class resolves the language from `locale.conf` and loads the texts; status lines are built from translated parts.
