@@ -106,10 +106,14 @@ mavenPublishing {
 // The Application Developer's Handbook (docs/handbook) as the Debian package amade-app-handbook
 // (docs/handbook/package-deb.sh), which the amadeOS image installs; the Help drawer of the Front Panel
 // lists it. The applications whose code the chapters show must be checked out next to amade-commons.
-// The package version carries the date of the last commit to docs/handbook, so a new edition replaces the
-// installed one.
+// A development build (X.Y.Z-dev.N, X.Y.Z-pre.N, or 0.0.0-dev.0 without -PappVersion) adds the date of the last
+// commit to docs/handbook, so a new edition replaces the installed one; a release is plain X.Y.Z, the same
+// version as the package the Handbook package workflow attaches to the GitHub Release for apt.amadeos.eu.
 def handbookVersion = {
     def stamp = ''
+    if (!project.version.toString().contains('-')) {
+        return project.version.toString()
+    }
     try {
         stamp = ['git', 'log', '-1', '--format=%cd', '--date=format:%Y%m%d%H%M', '--', 'docs/handbook']
                 .execute(null, projectDir).text.trim()

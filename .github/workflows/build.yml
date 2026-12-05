@@ -130,6 +130,17 @@ jobs:
         if: steps.secrets.outputs.publish == 'true'
         run: ./gradlew publishToMavenCentral --no-daemon -PmavenCentral -PappVersion=${{ needs.test.outputs.version }}
 
+  # Only on main, after the release job: the handbook package amade-app-handbook on the GitHub Release, which
+  # apt.amadeos.eu collects (handbook-package.yml).
+  handbook:
+    needs: [test, release]
+    if: needs.test.outputs.channel == 'release'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/handbook-package.yml
+    with:
+      version: ${{ needs.test.outputs.version }}
+
   commits:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
