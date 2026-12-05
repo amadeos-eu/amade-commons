@@ -48,6 +48,41 @@ public static void main(String[] args) {
 
 **How it works.** The record checks that `configName` is a plain lower-case name (`[a-z0-9][a-z0-9._-]*`), so a typo such as `../mail` can never put a program's files outside its directory.
 
+## One window per user: SingleInstance
+
+*Package `app` · introduced in [34. Screenshot](34-screenshot.md#started-twice) · source: [`SingleInstance`](https://github.com/amadeos-eu/amade-commons/blob/main/src/main/java/eu/amadeos/commons/app/SingleInstance.java)*
+
+**What it is for.** A program clicked in the Front Panel while its window is already open, somewhere under other windows, should show that window and not open a second one. `SingleInstance` makes the first start the running instance; a later start hands its command line over and ends.
+
+```java title="amade-commons · app/SingleInstance.java"
+--8<-- "amade-commons/src/main/java/eu/amadeos/commons/app/SingleInstance.java:claim"
+```
+
+```java title="amade-commons · app/SingleInstance.java"
+--8<-- "amade-commons/src/main/java/eu/amadeos/commons/app/SingleInstance.java:listen"
+```
+
+**When to choose it.** For programs where two windows make no sense or get in each other's way: Screenshot, a settings tool, a player that owns the sound card. A document program such as Pad can use it too and open the file of the later start in a new tab or window of the running one; `Request.path` resolves a relative path against the folder the later start ran in, not the running one's. Leave it out where people want two independent windows side by side.
+
+**How it works.**
+
+1. **`claim` before `launch`**, on the main thread: a later start does not load Swing, the theme or Guice at all, and ends in a fraction of a second.
+2. **A Unix socket** in `$XDG_RUNTIME_DIR`, named after the program's `id` and the display, so that a second login on another display has its own. A later start writes its working folder and its arguments, each one whole (spaces and empty arguments survive), and waits for a one-byte answer, so a request is never lost to a program that is just ending.
+3. **A file lock** next to the socket decides when two starts come at the same moment: the one that gets the lock listens, the other one waits until it can hand over. The lock ends with the process, also after a crash, so a socket left behind is simply replaced.
+4. **`listen`** hands each request to the program on the EDT. Requests that came while the program was still starting are kept and follow at once.
+5. **`toFront`** shows the window again, restores it if it was minimized and raises it. The amadeOS window manager takes a program's raise request as a wish to be active: it shows the window's workspace, makes it active and ends the busy cursor that the Front Panel started for the launch.
+6. **`close`** stops listening. A program that stays in the background without a window, like Screenshot holding the clipboard, calls it when the window closes, so that the next start opens a new window.
+
+If the socket cannot be made, or the running instance does not answer within three seconds, `claim` returns an instance that does not listen and the program starts as usual: a second window is better than none.
+
+??? example "Test: a later start hands its arguments over"
+    ```java title="amade-commons · test/app/SingleInstanceTest.java"
+    --8<-- "amade-commons/src/test/java/eu/amadeos/commons/app/SingleInstanceTest.java:hand-over"
+    ```
+
+!!! warning "Pitfall: a second instance from the command line"
+    Not every start wants the running window. Screenshot's `--area --copy` from the Print key is a job of its own, with its own exit status and output, so only the start without arguments goes through `SingleInstance`. Decide per kind of start, and claim only for those that mean "show me the program".
+
 ## What every program gets: CommonsModule
 
 *Package `app` · introduced in [10. Pad](10-pad.md#what-amade-commons-gives-pad) · source: [`CommonsModule`](https://github.com/amadeos-eu/amade-commons/blob/main/src/main/java/eu/amadeos/commons/app/CommonsModule.java)*
