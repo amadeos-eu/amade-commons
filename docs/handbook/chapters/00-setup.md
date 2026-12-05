@@ -62,6 +62,8 @@ git clone https://github.com/amadeos-eu/amade-pad.git
 └── amade-pad/       the first application, a text editor
 ```
 
+To get all repositories of amadeOS at once instead (every application and game, the libraries, the system), clone `amadeos` and run its `scripts/clone-all.sh`: it clones the missing ones next to it and checks out `develop`.
+
 Why next to each other? An application declares amade-commons as a normal dependency, which Gradle would download from [JitPack](https://jitpack.io), a service that builds a library straight from its Git repository:
 
 ```groovy title="amade-pad · build.gradle (excerpt)"
