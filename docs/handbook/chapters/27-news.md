@@ -125,6 +125,11 @@ Forty feeds one after another take as long as the slowest forty servers together
 
 Each result goes back to the EDT through the `@Ui` executor. The status line counts *Updating feeds: 12 of 40*, a feed that failed gets its error at once, and when the last result is in, the lists are shown again with the new articles and the status line says how many are new. The counting happens on the EDT, so the last result knows it is the last.
 
+The pictures need the same care, and the first version forgot it. A list without a fixed row height measures every row before it shows any, so the renderer asks `ImageCache` for the pictures of *all* articles at once, 160 of them after a first update. Each ran on its own virtual thread: 160 downloads of full-size pictures and 160 JPEG decoders at the same time. The line was full for many seconds, and Audio's internet radio, which needs a steady 40 KB a second, ran dry. Now two `Semaphore`s let two pictures download and two decode at a time; the others wait in the order the list asked, which puts the visible rows first.
+
+!!! warning "Pitfall: virtual threads make waiting cheap, not the network"
+    A virtual thread per task costs almost nothing, so it is tempting to start one per picture. But the line, the servers and the CPU are as small as before. Limit what a task uses outside the JVM, not how many tasks there are.
+
 ## Europe's News
 
 ![Europe's News: countries with their flags, the feeds of one country to tick](images/news/europe.png)
