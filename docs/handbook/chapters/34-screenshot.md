@@ -272,6 +272,22 @@ The exit status tells a script what happened: 0 for a picture, 1 if the user can
 !!! warning "Pitfall: the command line is an interface too"
     A script relies on the options, the output and the exit status as much as a user relies on the menus. Print the saved path alone on standard output, so that `file=$(amade-screenshot --area)` works, and messages on standard error. `CommandLineTest` checks every option and every wrong combination, such as `--save` together with `--file`.
 
+### Started twice
+
+Clicked in the Front Panel while its window is already open, Screenshot used to open a second window. Now a start without arguments claims the program first, with [`SingleInstance`](41-start-up.md#one-window-per-user-singleinstance) from amade-commons; a later start hands over to the running Screenshot and ends, and the running one brings its window to the front:
+
+```java title="amade-screenshot · bootstrap/AmadeScreenshotApplication.java"
+--8<-- "amade-screenshot/src/main/java/eu/amadeos/apps/screenshot/bootstrap/AmadeScreenshotApplication.java:open-window"
+```
+
+The presenter decides, because only it knows whether a picture is being taken at the moment, with the window out of the way:
+
+```java title="amade-screenshot · ui/main/MainPresenter.java"
+--8<-- "amade-screenshot/src/main/java/eu/amadeos/apps/screenshot/ui/main/MainPresenter.java:started-again"
+```
+
+The command-line starts stay independent: two quick presses of the Print key give two pictures, each printed and reported by its own process. And when the window is closed while a copied picture keeps the program alive, the instance is closed with the window, so that the next start opens a fresh window instead of reaching a program without one.
+
 ## The pictures folder and the clipboard move into amade-commons
 
 Fractals opens its export dialog in the user's pictures folder and copies pictures to the clipboard ([chapter 30](30-fractals.md)). Imagescan does the same with its scans ([chapter 31](31-imagescan.md)). Both had a private method `picturesDirectory()` and a private record `ImageSelection`, line for line the same. Screenshot is the third program to need them, and it needed a little more: a callback when the clipboard is lost, and a pictures folder that follows `XDG_CONFIG_HOME`. That is the moment to move them.
