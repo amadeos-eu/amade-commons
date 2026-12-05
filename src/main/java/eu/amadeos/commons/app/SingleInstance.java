@@ -115,13 +115,13 @@ public final class SingleInstance implements AutoCloseable {
             // Another start holds the lock but does not listen yet: it is starting right now.
             if (System.nanoTime() > deadline) {
                 LOG.warn("The running instance at {} does not answer; starting another", socket);
-                return Optional.of(new SingleInstance(socket, null, null, null));
+                return Optional.of(none());
             }
             try {
                 Thread.sleep(50);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return Optional.of(new SingleInstance(socket, null, null, null));
+                return Optional.of(none());
             }
         }
     }
@@ -176,6 +176,24 @@ public final class SingleInstance implements AutoCloseable {
     }
     // --8<-- [end:to-front]
 
+    /**
+     * Shows all windows of the program that are open or minimized, the first one, usually the main window, on
+     * top. For programs with more than one window, such as a viewer with a window per file.
+     */
+    public static void toFrontAll() {
+        Frame[] frames = Frame.getFrames();
+        for (int i = frames.length - 1; i >= 0; i--) {
+            Frame frame = frames[i];
+            boolean minimized = (frame.getExtendedState() & Frame.ICONIFIED) != 0;
+            if (frame.isDisplayable() && (frame.isVisible() || minimized)) toFront(frame);
+        }
+    }
+
+    /** An instance that does not listen, for a start that runs on its own. */
+    public static SingleInstance none() {
+        return new SingleInstance(null, null, null, null);
+    }
+
     /** Whether this one listens; false when the running instance did not answer and this started anyway. */
     public boolean isListening() {
         return server != null && server.isOpen();
@@ -226,7 +244,7 @@ public final class SingleInstance implements AutoCloseable {
             } catch (IOException ignored) {
                 // closing anyway
             }
-            return Optional.of(new SingleInstance(socket, null, null, null));
+            return Optional.of(none());
         }
     }
 

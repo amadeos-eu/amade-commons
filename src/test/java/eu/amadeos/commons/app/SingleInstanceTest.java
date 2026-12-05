@@ -82,4 +82,14 @@ class SingleInstanceTest {
         Path fallback = SingleInstance.socketPath("amade-screenshot", Map.of());
         assertTrue(fallback.getFileName().toString().endsWith("-amade-screenshot.socket"));
     }
+
+    @Test
+    void aStartThatRunsOnItsOwnDoesNotListen() {
+        try (SingleInstance none = SingleInstance.none()) {
+            assertFalse(none.isListening());
+            none.listen(request -> {
+                throw new AssertionError("nobody can reach it");
+            });
+        }
+    }
 }

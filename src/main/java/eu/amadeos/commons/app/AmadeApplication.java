@@ -18,6 +18,7 @@ import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -79,4 +80,23 @@ public final class AmadeApplication {
         });
     }
     // --8<-- [end:launch]
+
+    // --8<-- [start:launch-single]
+    /**
+     * Like {@link #launch}, but one window per user: started again without arguments, for example from the Front
+     * Panel, the program does not open a second window. The new start hands over to the running one, which brings
+     * its windows to the front ({@link SingleInstance#toFrontAll()}), and ends. A start with arguments, such as a
+     * file to open, still runs on its own, as before.
+     */
+    public static void launchSingle(AppInfo app, String[] args, Consumer<Injector> start, Module... modules) {
+        Optional<SingleInstance> instance = args.length == 0
+                ? SingleInstance.claim(app, List.of())
+                : Optional.of(SingleInstance.none());
+        if (instance.isEmpty()) return;
+        launch(app, injector -> {
+            start.accept(injector);
+            instance.get().listen(request -> SingleInstance.toFrontAll());
+        }, modules);
+    }
+    // --8<-- [end:launch-single]
 }
