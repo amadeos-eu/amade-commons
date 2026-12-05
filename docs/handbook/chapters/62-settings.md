@@ -150,17 +150,40 @@ The dialog that asks for new keys has a problem: the keys the user wants to pres
 
 Before the keys are taken, the page checks them: a key without Ctrl, Alt or Super must be a function key, Print or a multimedia key, because a grabbed plain letter would never reach a program again; keys another shortcut has are taken from it after asking.
 
-## Accessibility: AccessX, Xcursor and a palette
+## Accessibility: AccessX and a palette
 
 ![Accessibility with the high contrast palette, white on black](images/desktop/settings-high-contrast.jpg)
 
-The keyboard aids are part of the X server's keyboard extension, XKB: *AccessX* has sticky keys, slow keys, bounce keys and mouse keys built in. The page switches them with `xkbset`, the command-line front end of `XkbSetControls`, and the pointer through Xcursor resources:
+The keyboard aids are part of the X server's keyboard extension, XKB: *AccessX* has sticky keys, slow keys, bounce keys and mouse keys built in. The page switches them with `xkbset`, the command-line front end of `XkbSetControls`:
 
 ```java title="amadeos-system · settings/input/XCommands.java"
 --8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/input/XCommands.java:accessibility"
 ```
 
-Three details matter. AccessX switches its features off again after two idle minutes, a protection for shared computers; `xkbset exp =sticky …` keeps them. The pointer is not a setting of the X server but of `libXcursor` in every client: a program reads `Xcursor.theme` and `Xcursor.size` from the resource database when it connects and makes its cursors from them, so on its own a change reaches only programs started afterwards. And installing `dmz-cursor-theme` makes DMZ the system's default cursor theme (`/usr/share/icons/default/index.theme`, the `x-cursor-theme` alternative); `amadeos-settings` registers its own theme, `amadeos-classic`, with a higher priority, so the classic pointer stays.
+AccessX switches its features off again after two idle minutes, a protection for shared computers; `xkbset exp =sticky …` keeps them.
+
+High contrast is a palette like the others: `high-contrast-dark` and `high-contrast-light` in `/etc/amadeos/themes`, applied with `ThemeManager.applyTheme`, so the window manager, the panel and every application follow it as in [Writing the theme](#writing-the-theme). The page remembers the palette from before in `accessibility.conf` and goes back to it on *Off*. Whether high contrast is on is read from the current palette, not from the file, so choosing another palette on the Color page simply switches it off.
+
+!!! note "A high contrast palette tests the look"
+    Black as the base colour showed a bug that no other palette had: Swing's basic look etches the text of a disabled check box in a brighter and a darker shade of the background, and black has neither. `AmadeUI` now draws it in the palette's inactive text colour ([chapter 42](42-look.md#the-cde-look-for-swing-amadeui)). Try a new component in both high contrast palettes.
+
+## The mouse pointer: Xcursor themes
+
+![The Mouse page with the pointer list and its preview](images/desktop/settings-mouse.jpg)
+
+The pointer started on the Accessibility page as three choices and moved to the Mouse page as a list of every installed cursor theme. `CursorThemes` looks where `libXcursor` looks (`~/.local/share/icons`, `~/.icons`, `/usr/share/icons`, `/usr/share/pixmaps`), takes every folder with `cursors/left_ptr` and leaves out `default`, which only points to another theme. For the preview it reads the Xcursor files itself; the format is small enough:
+
+```java title="amadeos-system · settings/input/CursorThemes.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/input/CursorThemes.java:xcursor-file"
+```
+
+The choice goes to the X server through the Xcursor resources:
+
+```java title="amadeos-system · settings/input/XCommands.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/input/XCommands.java:pointer"
+```
+
+Three details matter. The pointer is not a setting of the X server but of `libXcursor` in every client: a program reads `Xcursor.theme` and `Xcursor.size` from the resource database when it connects and makes its cursors from them, so on its own a change reaches only programs started afterwards. And installing a cursor theme such as `dmz-cursor-theme` makes it the system's default cursor theme (`/usr/share/icons/default/index.theme`, the `x-cursor-theme` alternative); `amadeos-settings` registers its own theme, `amadeos-classic`, with a higher priority, so the classic pointer stays.
 
 The first test in a real session showed what "on its own" means: the pointer turned white over the desktop and stayed black over every window. The fix comes from the X server's XFixes extension. A cursor loaded from a theme carries its name (`left_ptr`, `xterm`, …), and `XFixesChangeCursorByName` gives every cursor of that name, in every program, a new image. The window manager watches the root window's `RESOURCE_MANAGER`; when `xrdb` rewrites it, it hands the new theme and size to its own `libXcursor`, which otherwise keeps what it read at connection time, loads each name and swaps it:
 
@@ -168,12 +191,15 @@ The first test in a real session showed what "on its own" means: the pointer tur
 --8<-- "amadeos-system/wm/src/main/java/eu/amadeos/system/wm/x11/X11WindowManagerService.java:pointer-reload"
 ```
 
-Cursors from X's cursor font have no name, so XFixes cannot reach them. That is why `amadeos-classic` is not an empty theme but X's own cursors written as Xcursor files: `settings/art/classic-cursors.py` reads each shape back with `XFixesGetCursorImage` on a server without a theme and writes it at 24, 32 and 48 pixels, so the classic pointer has names and three sizes too. Only cursors a program builds from its own image (`Toolkit.createCustomCursor`) stay as they are.
+Cursors from X's cursor font have no name, so XFixes cannot reach them. That is why `amadeos-classic` is not an empty theme but X's own cursors written as Xcursor files: `settings/art/classic-cursors.py` reads each shape back with `XFixesGetCursorImage` on a server without a theme and writes it at 24, 32, 48 and 64 pixels, so the classic pointer has names and four sizes too. Only cursors a program builds from its own image (`Toolkit.createCustomCursor`) stay as they are.
 
-High contrast is a palette like the others: `high-contrast-dark` and `high-contrast-light` in `/etc/amadeos/themes`, applied with `ThemeManager.applyTheme`, so the window manager, the panel and every application follow it as in [Writing the theme](#writing-the-theme). The page remembers the palette from before in `accessibility.conf` and goes back to it on *Off*. Whether high contrast is on is read from the current palette, not from the file, so choosing another palette on the Color page simply switches it off.
+The third detail came with the first real laptop. Without `Xcursor.size`, `libXcursor` derives a size from `Xft.dpi` or, without that either, from the screen: the shorter side divided by 48. On a 2560 × 1600 screen that is 33, so the classic theme's doubled 32-pixel pictures were drawn, a blocky pointer twice the intended size. `amadeos-settings input` therefore sets the resources at every login, also when the user never chose a pointer.
 
-!!! note "A high contrast palette tests the look"
-    Black as the base colour showed a bug that no other palette had: Swing's basic look etches the text of a disabled check box in a brighter and a darker shade of the background, and black has neither. `AmadeUI` now draws it in the palette's inactive text colour ([chapter 42](42-look.md#the-cde-look-for-swing-amadeui)). Try a new component in both high contrast palettes.
+GTK does not ask the X resources alone. Without an XSETTINGS daemon it reads `gtk-cursor-theme-name` and `gtk-cursor-theme-size` from `settings.ini`, so *Apply* sets these two keys in the `[Settings]` group of `~/.config/gtk-3.0` and `gtk-4.0` and leaves the other lines alone; Flatpak programs ask the GNOME settings through the settings portal, which `gsettings` sets without complaint when it is missing:
+
+```java title="amadeos-system · settings/input/ToolkitPointerFiles.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/input/ToolkitPointerFiles.java:gtk-settings"
+```
 
 ## Backdrop and screen
 
