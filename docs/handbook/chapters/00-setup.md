@@ -51,13 +51,13 @@ The exact numbers differ; the Java version must start with 25.
 The shared library and every application live in their own Git repositories. Clone them **next to each other** into one directory:
 
 ```bash
-mkdir -p ~/projects/amade && cd ~/projects/amade
+mkdir -p ~/projects/github.com/amadeos-eu && cd ~/projects/github.com/amadeos-eu
 git clone https://github.com/amadeos-eu/amade-commons.git
 git clone https://github.com/amadeos-eu/amade-pad.git
 ```
 
 ```text
-~/projects/amade/
+~/projects/github.com/amadeos-eu/
 ├── amade-commons/   shared library of all amadeOS programs, and this book in docs/handbook
 └── amade-pad/       the first application, a text editor
 ```
