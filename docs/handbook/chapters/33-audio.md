@@ -133,13 +133,22 @@ The test uses a quarter of a second of 24-bit FLAC that FFmpeg wrote, 11 KB in t
 
 ## Internet radio
 
-A radio station is an HTTP response that never ends. `RadioSession` downloads it on one virtual thread, and the decoder reads it on another. Between them sits a queue of 4 KB chunks, `BufferedRadioInputStream`. The downloader pushes into it:
+A radio station is an HTTP response that never ends. `RadioSession` downloads it on one virtual thread, and the decoder reads it on another. Between them sits a queue of chunks, `BufferedRadioInputStream`, counted in bytes. The downloader pushes into it:
 
 ```java title="amade-audio · service/webradio/BufferedRadioInputStream.java"
 --8<-- "amade-audio/src/main/java/eu/amadeos/apps/audio/service/webradio/BufferedRadioInputStream.java:push"
 ```
 
-The decoder starts only after 16 chunks have arrived, a few seconds of sound. A short stall in the network then empties the cushion instead of interrupting the music, and the *BUF* bar on the radio's LCD shows how full it is. When the connection drops, the downloader reconnects up to five times while the decoder plays from the cushion.
+The decoder starts only after five seconds of sound have arrived, worked out from the bitrate in the `icy-br` header. A short stall in the network then empties the cushion instead of interrupting the music, and the *BUF* bar on the radio's LCD shows how full it is. When the buffer runs dry all the same, the reader waits for the whole five seconds again:
+
+```java title="amade-audio · service/webradio/BufferedRadioInputStream.java"
+--8<-- "amade-audio/src/main/java/eu/amadeos/apps/audio/service/webradio/BufferedRadioInputStream.java:read"
+```
+
+One clear pause is easier on the ear than sound that stutters for as long as the data trickles in. When the connection drops, the downloader reconnects up to five times while the decoder plays from the cushion.
+
+!!! warning "Pitfall: count bytes, not chunks"
+    The first version counted chunks: 16 of them before playing, 128 at most, "some 4 KB each". But a read from the network returns whatever has arrived, often 1 or 2 KB. At 320 kbit/s the 16 chunks were often less than a second of sound, and the cushion was gone as soon as another program, here News loading 160 pictures at once, filled the line. A radio server sends in real time, so a cushion only grows by waiting for it at the start.
 
 ### Song titles inside the stream
 
