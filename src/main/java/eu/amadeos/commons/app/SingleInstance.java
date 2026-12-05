@@ -8,6 +8,7 @@ import java.awt.Frame;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -78,6 +80,9 @@ public final class SingleInstance implements AutoCloseable {
     private final ServerSocketChannel server;
     private final List<Request> early = new ArrayList<>();
     private Consumer<Request> handler;
+    private BooleanSupplier canTakeOver = () -> true;
+
+    private enum Answer { TAKEN, REFUSED, NONE }
     private volatile boolean onEdt = true;
 
     private SingleInstance(Path socket, FileChannel lockFile, FileLock lock, ServerSocketChannel server) {
@@ -106,9 +111,15 @@ public final class SingleInstance implements AutoCloseable {
         Request request = new Request(Path.of("").toAbsolutePath(), arguments);
         long deadline = System.nanoTime() + wait.toNanos();
         while (true) {
-            if (send(socket, request)) {
+            Answer answer = send(socket, request);
+            if (answer == Answer.TAKEN) {
                 LOG.info("Handed {} over to the running instance", arguments);
                 return Optional.empty();
+            }
+            if (answer == Answer.REFUSED) {
+                // It runs without a window it could show (in the background); this start opens one.
+                LOG.info("The running instance has no window to show; starting another");
+                return Optional.of(none());
             }
             Optional<SingleInstance> own = tryToBecome(socket);
             if (own.isPresent()) return own;
@@ -148,8 +159,17 @@ public final class SingleInstance implements AutoCloseable {
      * this call follow at once.
      */
     public void listen(Consumer<Request> handler) {
+        listen(handler, () -> true);
+    }
+
+    /**
+     * The same, but a later start runs on its own while {@code canTakeOver} (asked on the Swing event thread) is
+     * false, for example once the program's windows are closed and it only finishes something in the background.
+     */
+    public void listen(Consumer<Request> handler, BooleanSupplier canTakeOver) {
         List<Request> waiting;
         synchronized (this) {
+            this.canTakeOver = canTakeOver;
             this.handler = handler;
             waiting = List.copyOf(early);
             early.clear();
@@ -181,12 +201,22 @@ public final class SingleInstance implements AutoCloseable {
      * top. For programs with more than one window, such as a viewer with a window per file.
      */
     public static void toFrontAll() {
-        Frame[] frames = Frame.getFrames();
-        for (int i = frames.length - 1; i >= 0; i--) {
-            Frame frame = frames[i];
+        List<Frame> frames = shownFrames();
+        for (int i = frames.size() - 1; i >= 0; i--) toFront(frames.get(i));
+    }
+
+    /** Whether the program has a window open or minimized, which {@link #toFrontAll()} can show. */
+    public static boolean hasWindow() {
+        return !shownFrames().isEmpty();
+    }
+
+    private static List<Frame> shownFrames() {
+        List<Frame> shown = new ArrayList<>();
+        for (Frame frame : Frame.getFrames()) {
             boolean minimized = (frame.getExtendedState() & Frame.ICONIFIED) != 0;
-            if (frame.isDisplayable() && (frame.isVisible() || minimized)) toFront(frame);
+            if (frame.isDisplayable() && (frame.isVisible() || minimized)) shown.add(frame);
         }
+        return shown;
     }
 
     /** An instance that does not listen, for a start that runs on its own. */
@@ -248,8 +278,8 @@ public final class SingleInstance implements AutoCloseable {
         }
     }
 
-    private static boolean send(Path socket, Request request) {
-        if (!Files.exists(socket)) return false;
+    private static Answer send(Path socket, Request request) {
+        if (!Files.exists(socket)) return Answer.NONE;
         try (SocketChannel channel = SocketChannel.open(UnixDomainSocketAddress.of(socket));
              DataOutputStream out = new DataOutputStream(Channels.newOutputStream(channel))) {
             out.writeUTF(PROTOCOL);
@@ -258,9 +288,13 @@ public final class SingleInstance implements AutoCloseable {
             for (String argument : request.arguments()) out.writeUTF(argument);
             out.flush();
             // The running instance answers once it has the request, so nothing is lost if it just ended.
-            return Channels.newInputStream(channel).read() == 1;
+            return switch (Channels.newInputStream(channel).read()) {
+                case 1 -> Answer.TAKEN;
+                case 0 -> Answer.REFUSED;
+                default -> Answer.NONE;
+            };
         } catch (IOException e) {
-            return false;
+            return Answer.NONE;
         }
     }
 
@@ -274,12 +308,33 @@ public final class SingleInstance implements AutoCloseable {
                 if (count < 0 || count > MAX_ARGUMENTS) continue;
                 List<String> arguments = new ArrayList<>(count);
                 for (int i = 0; i < count; i++) arguments.add(in.readUTF());
-                Channels.newOutputStream(client).write(1);
-                received(new Request(directory, arguments));
+                Request request = new Request(directory, arguments);
+                boolean taken = takesOver();
+                Channels.newOutputStream(client).write(taken ? 1 : 0);
+                if (taken) received(request);
             } catch (IOException | RuntimeException e) {
                 if (server.isOpen()) LOG.debug("A later start could not hand its request over", e);
             }
         }
+    }
+
+    private boolean takesOver() {
+        BooleanSupplier check;
+        synchronized (this) {
+            // Still starting: its window comes.
+            if (handler == null) return true;
+            check = canTakeOver;
+        }
+        if (!onEdt) return check.getAsBoolean();
+        boolean[] result = {true};
+        try {
+            SwingUtilities.invokeAndWait(() -> result[0] = check.getAsBoolean());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (InvocationTargetException e) {
+            LOG.debug("Asking whether to take over", e);
+        }
+        return result[0];
     }
 
     private void received(Request request) {

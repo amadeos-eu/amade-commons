@@ -73,6 +73,14 @@ public static void main(String[] args) {
 5. **`toFront`** shows the window again, restores it if it was minimized and raises it. The amadeOS window manager takes a program's raise request as a wish to be active: it shows the window's workspace, makes it active and ends the busy cursor that the Front Panel started for the launch.
 6. **`close`** stops listening. A program that stays in the background without a window, like Screenshot holding the clipboard, calls it when the window closes, so that the next start opens a new window.
 
+Most programs need nothing more than "started again without arguments: show the windows". `launchSingle` does that in place of `launch`:
+
+```java title="amade-commons · app/AmadeApplication.java"
+--8<-- "amade-commons/src/main/java/eu/amadeos/commons/app/AmadeApplication.java:launch-single"
+```
+
+A start with arguments, such as a file double-clicked in Files, still opens a window of its own, as before; opening the file in the running program needs the program's own care for unsaved changes. A program that runs on without a window (playing, holding the clipboard) answers a later start that it has nothing to show, and that start opens its own window. Files, Terminal and Web keep opening a new window on every start, on purpose.
+
 If the socket cannot be made, or the running instance does not answer within three seconds, `claim` returns an instance that does not listen and the program starts as usual: a second window is better than none.
 
 ??? example "Test: a later start hands its arguments over"

@@ -95,7 +95,8 @@ public final class AmadeApplication {
         if (instance.isEmpty()) return;
         launch(app, injector -> {
             start.accept(injector);
-            instance.get().listen(request -> SingleInstance.toFrontAll());
+            // A program that still runs without a window lets the next start open its own.
+            instance.get().listen(request -> SingleInstance.toFrontAll(), SingleInstance::hasWindow);
         }, modules);
     }
     // --8<-- [end:launch-single]
