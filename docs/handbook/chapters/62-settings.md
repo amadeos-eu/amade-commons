@@ -356,7 +356,15 @@ The window manager draws the frames itself, with Xlib, into pictures it puts on 
 --8<-- "amadeos-system/wm/src/main/java/eu/amadeos/system/wm/decoration/ScaledDecorationTheme.java:paint"
 ```
 
-A change of the scale reaches GTK at once and the rest at the next login: the window manager, the panels and every running Java program read their factor when they start. The page says so in its status line when the factor changed. The login screen and the lock screen are not scaled yet.
+A change of the scale reaches GTK at once and the rest at the next login: the window manager, the panels and every running Java program read their factor when they start. The page says so in its status line when the factor changed.
+
+The lock screen needs nothing of its own: `amadeos-lock` is started inside the session, so its `java` reads the same `JDK_JAVA_OPTIONS`. The login screen runs before any session, as root, so the display manager decides itself. After it has set the monitor layout of the user who logged in last, it takes that user's `scale.conf` (a regular file only, never a link) or, for *Automatic* and an unknown user, the automatic scale of the monitors, and sets the property before AWT starts; AWT reads it once:
+
+```java title="amadeos-system · dm/session/LoginMonitors.java"
+--8<-- "amadeos-system/dm/src/main/java/eu/amadeos/system/dm/session/LoginMonitors.java:login-scale"
+```
+
+The login box goes on the primary monitor, whose rectangle `xrandr` gives in screen pixels; the display manager divides it by the factor before it places the window. A factor set this way stays for the life of the process, so the login screen shows the scale of the last user from the next start of the computer on.
 
 ## Workspaces and Front Panel: files the panel follows
 
