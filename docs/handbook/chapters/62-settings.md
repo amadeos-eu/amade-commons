@@ -226,7 +226,7 @@ The GTK theme follows the colours of the look. GTK has Adwaita and its high cont
 
 Settings calls it after every change a toolkit follows: a `ThemeManager` listener covers the palette, the look and the font size, `InputApplier` the pointer and the double-click time. An open GTK window then switches between light and dark and takes the new font size while the user watches; a running Java program sees the new values as desktop properties (`gnome.Net/ThemeName`, `awt.font.desktophints`). `settings.ini` stays as the fallback, but while the daemon runs its values win for every key it has, and a key it leaves out falls back to GTK's default, not to the file. That is why the record carries every key the desktop cares about, and the test checks the whole file.
 
-What the daemon cannot do is scale. GTK takes `Gdk/WindowScalingFactor` only as a whole number, and Java on X11 too: `-Dsun.java2d.uiScale=1.5` gives a factor of 1, only 2 or 3 change anything. Scaling for screens with many pixels therefore needs more than one more key: a whole factor for the toolkits, the window manager and the panel, and the rest through the font resolution `Xft.dpi`.
+The daemon also carries part of the scale for screens with many pixels, but only part of it: the next section explains why.
 
 ## Backdrop and screen
 
@@ -323,6 +323,40 @@ The Front Panel is a Swing window and gets no such event for the root. It checks
     Xvfb offers RandR with one mode only, so a test cannot switch resolutions. It can shrink the screen: `xrandr --fb 320x240` makes the root smaller (with an error about the CRTC, which is expected), and the window manager's integration test checks that a window moves back onto the smaller screen.
 
 All monitors together still form one root window, so a maximized window covers all of them. Maximizing on one monitor needs the window manager to know the monitors' rectangles, which `xrandr --listmonitors` or RandR's `XRRGetMonitors` provide; see the exercises.
+
+### Scale: a whole factor and a font resolution
+
+Laptops with 2560 × 1600 pixels on 16 inches have about 190 pixels per inch, twice the 96 that desktop toolkits assume, and everything comes out half as large. The *Scale* section of the page makes it larger again, but X11 sets the rules. GTK takes `Gdk/WindowScalingFactor` only as a whole number, and Java on X11 too: under Xvfb with Java 25, `-Dsun.java2d.uiScale=1.5` gives a default transform of 1.0, only 2 and 3 change anything. A scale is therefore two numbers, a whole factor for windows, frames, panels and pictures and a font resolution for the rest, computed by a record in `base`:
+
+```java title="amadeos-system · base/display/DisplayScale.java"
+--8<-- "amadeos-system/base/src/main/java/eu/amadeos/system/display/DisplayScale.java:factor"
+```
+
+*Automatic*, the default in `~/.config/amadeos/scale.conf`, asks `xrandr` for the primary monitor's size in millimetres:
+
+```java title="amadeos-system · base/display/DisplayScale.java"
+--8<-- "amadeos-system/base/src/main/java/eu/amadeos/system/display/DisplayScale.java:automatic"
+```
+
+Each toolkit gets its part on its own channel. Firefox, Chromium, Electron, Qt and LibreOffice read `Xft.dpi` from the X resources and scale as a whole from it, fractions included. GTK gets the factor and the two resolutions from the XSETTINGS daemon of the previous section, which is why GTK windows change at once. Java has no such channel: `amadeos-session` evaluates `amadeos-settings scale-env` before it starts the window manager, which sets `Xft.dpi` and prints the variables, among them `JDK_JAVA_OPTIONS`, the variable every `java` launcher reads:
+
+```java title="amadeos-system · settings/xsettings/ScaleEnvironment.java"
+--8<-- "amadeos-system/settings/src/main/java/eu/amadeos/system/xsettings/ScaleEnvironment.java:exports"
+```
+
+A Swing program needs nothing more: at factor 2 it lays out and paints in units of two pixels. The desktop's own programs need two corrections where they meet the X server, which counts screen pixels. A panel places its windows from the root window's size and reserves its edge with a strut; `X11EwmhHelper` hands it the size in Swing's units and turns the strut back into pixels:
+
+```java title="amadeos-system · base/x11/X11EwmhHelper.java"
+--8<-- "amadeos-system/base/src/main/java/eu/amadeos/system/base/x11/X11EwmhHelper.java:logical-size"
+```
+
+The window manager draws the frames itself, with Xlib, into pictures it puts on the frame windows, so `uiScale` does not reach them. `ScaledDecorationTheme` wraps a frame style: `ScaledFrameMetrics` divides the positions of a click by the factor before the style tests them and multiplies the rectangles it returns, and the painting goes through a scaled `Graphics2D`, so the title stays a sharp font and no picture is enlarged:
+
+```java title="amadeos-system · wm/decoration/ScaledDecorationTheme.java"
+--8<-- "amadeos-system/wm/src/main/java/eu/amadeos/system/wm/decoration/ScaledDecorationTheme.java:paint"
+```
+
+A change of the scale reaches GTK at once and the rest at the next login: the window manager, the panels and every running Java program read their factor when they start. The page says so in its status line when the factor changed. The login screen and the lock screen are not scaled yet.
 
 ## Workspaces and Front Panel: files the panel follows
 
@@ -551,4 +585,5 @@ Everything with a name asks it: `SettingsCategory.label()` reads `category.keybo
 - Accessibility uses what X already has: AccessX through `xkbset`, the pointer through Xcursor resources, high contrast as a palette.
 - GTK and Java programs follow the desktop through XSETTINGS: Settings writes the configuration of `xsettingsd` and signals it, so running programs change at once.
 - The Display page sets all monitors in one `xrandr` call, saves only a layout the user kept within 15 seconds, one per set of monitors; the window manager and the panel follow the new root size themselves.
+- Scale on X11 is a whole factor (Java's `uiScale`, GTK's window scale, frames drawn through a scaled `Graphics2D`) plus a font resolution (`Xft.dpi`) for the rest.
 - Without Guice, a small class resolves the language from `locale.conf` and loads the texts; status lines are built from translated parts.
