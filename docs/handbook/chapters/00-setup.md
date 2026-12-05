@@ -18,7 +18,7 @@ The applications are developed on Linux and run on the amadeOS desktop, but ever
 === "amadeOS, Debian, Ubuntu"
 
     ```bash
-    sudo apt install openjdk-25-jdk git
+    sudo apt install openjdk-25-jdk git   # amadeOS already has git
     ```
 
 === "Windows"
@@ -131,18 +131,18 @@ The test report is in `build/reports/tests/test/index.html`: open it in a browse
 
 ## More tools: an IDE, Claude and GitHub
 
-Only the JDK and Git are needed to build. For daily work most developers add an IDE, an AI assistant and the GitHub command line. None of them is part of the amadeOS image: normal users do not need them, so you install them yourself.
+Only the JDK and Git are needed to build. For daily work most developers add an IDE, an AI assistant and the GitHub command line. Apart from the SSH client, none of them is part of the amadeOS image: normal users do not need them, so you install them yourself.
 
 | Tool | What for |
 |---|---|
 | **VS Code** or **IntelliJ IDEA** | editing, running, debugging (Eclipse works too) |
 | **Claude** (desktop app) and **Claude Code** (terminal) | an AI assistant that reads the code, explains it, writes changes and runs the build |
-| **GitHub CLI** (`gh`), **OpenSSH**, **GnuPG** | pull requests from the terminal, SSH keys for `git push`, signed commits |
+| **GitHub CLI** (`gh`), **OpenSSH**, **GnuPG** | pull requests from the terminal, SSH keys for `git push`, signed commits (amadeOS already has Git and OpenSSH) |
 
 === "amadeOS, Debian, Ubuntu"
 
     ```bash
-    sudo apt install gh openssh-client gnupg curl
+    sudo apt install gh openssh-client gnupg curl   # git and openssh-client are already on amadeOS
     ```
 
     **VS Code**: download the `.deb` from [code.visualstudio.com](https://code.visualstudio.com/download) and install it with `sudo apt install ./code_*.deb`. Answer *Yes* when it asks to add Microsoft's repository: VS Code then updates with the rest of the system.
