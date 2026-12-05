@@ -49,10 +49,28 @@ public final class AmadeUI {
         return theme;
     }
 
+    /**
+     * Asks Swing for smooth (antialiased) text unless the user chose otherwise. Swing takes its text hints
+     * from an XSETTINGS daemon, and amadeOS runs none, so without the property every label, menu and table
+     * draws pixelated text. The launchers pass the same property in /etc/amadeos/java/app.options; this
+     * covers a program started another way (from an IDE, a handbook example, a plain {@code java -jar}).
+     * Swing reads the property once, the first time it asks for the desktop font hints, so it has to be set
+     * before the look and feel is created.
+     */
+    public static void smoothText() {
+        if (System.getProperty(AA_TEXT_PROPERTY) == null) {
+            System.setProperty(AA_TEXT_PROPERTY, "on");
+        }
+    }
+
+    /** The JDK's system property for the text antialiasing of Swing. */
+    static final String AA_TEXT_PROPERTY = "awt.useSystemAAFontSettings";
+
     /** Installs the look with the given theme; call on the EDT before creating components. */
     public static void install(DesktopTheme newTheme) {
         DesktopTheme t = newTheme == null ? DesktopTheme.WARM_MOTIF : newTheme;
         theme = t;
+        smoothText();
         try {
             if (!(UIManager.getLookAndFeel() instanceof javax.swing.plaf.metal.MetalLookAndFeel)) {
                 UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());

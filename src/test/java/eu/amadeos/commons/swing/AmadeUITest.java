@@ -25,6 +25,21 @@ class AmadeUITest {
     }
 
     @Test
+    void installAsksForSmoothText() {
+        AmadeUI.install(DesktopTheme.WARM_MOTIF);
+        assertNotNull(System.getProperty(AmadeUI.AA_TEXT_PROPERTY));
+        // A choice of the user (java -Dawt.useSystemAAFontSettings=lcd) stays
+        String before = System.getProperty(AmadeUI.AA_TEXT_PROPERTY);
+        System.setProperty(AmadeUI.AA_TEXT_PROPERTY, "lcd");
+        try {
+            AmadeUI.smoothText();
+            assertEquals("lcd", System.getProperty(AmadeUI.AA_TEXT_PROPERTY));
+        } finally {
+            System.setProperty(AmadeUI.AA_TEXT_PROPERTY, before);
+        }
+    }
+
+    @Test
     void slidersAndProgressBarsTakeTheThemeColours() {
         AmadeUI.install(DesktopTheme.CDE_BROCADE);
         javax.swing.JSlider slider = new javax.swing.JSlider();

@@ -55,6 +55,8 @@ public final class AmadeApplication {
         Network.install();
         // Every notification names the program, so the desktop shows its name and applies its setting.
         Notifications.install(app);
+        // Smooth text: Swing reads the setting once, before the first window, and amadeOS has no XSETTINGS daemon.
+        AmadeUI.smoothText();
         LoggerFactory.getLogger(AmadeApplication.class).info("{} runs in {} (from {})", app.id(),
                 locale.toLanguageTag(), locales.applied().source());
         SwingUtilities.invokeLater(() -> {
