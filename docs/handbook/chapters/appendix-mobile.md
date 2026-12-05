@@ -11,10 +11,10 @@ Neither stack uses amade-commons or Swing. What carries over from the rest of th
 
 | Tool | Why | Version |
 |---|---|---|
-| **JDK** | runs Gradle, which builds the Android part of both stacks | 21 (see the pitfall below); Android Studio brings its own |
+| **JDK** | runs Gradle, which builds the Android part of both stacks | 25, the same as for the rest of this book; Android Studio brings its own |
 | **Android SDK** | compiler platforms, `adb`, the emulator and its system images | the *command-line tools*, or Android Studio, which installs them |
 | **Flutter SDK** | Stack 1 | current stable, 3.50 at the time of writing |
-| **Node.js + npm** | Stack 2: Angular, the Ionic CLI, the Capacitor CLI | 24 or newer, the current LTS is best |
+| **Node.js + npm** | Stack 2: Angular, the Ionic CLI, the Capacitor CLI | 24 or newer (Capacitor 9's minimum), the current LTS is best |
 | **VS Code** | the editor; chapter 0 installs it | any recent |
 | **A Mac with Xcode** | only for iOS | see [iOS](#ios-needs-a-mac) |
 
@@ -26,7 +26,7 @@ You can build Android apps with only the command-line tools and an editor, or in
 |---|---|---|
 | Download | about 150 MB, plus the SDK parts you choose | about 1.6 GB, plus the SDK |
 | SDK and emulators | `sdkmanager`, `avdmanager`, `emulator` | *SDK Manager* and *Device Manager*, with a wizard on first start |
-| JDK | one you install | its own, inside the installation |
+| JDK | the JDK 25 from chapter 0 | its own, inside the installation |
 | Good for | Flutter and Ionic work, where nearly all code is Dart or TypeScript; scripts and CI, which use exactly these commands | native Java or Kotlin code in a plugin, Logcat with filters, the layout inspector, the profiler, signing wizards |
 | Memory | VS Code plus Gradle | Android Studio alone wants 8 GB of RAM, 16 GB is comfortable |
 
@@ -39,7 +39,7 @@ Download the **Command line tools only** archive for your system from the bottom
 === "amadeOS, Debian, Ubuntu"
 
     ```bash
-    sudo apt install openjdk-21-jdk unzip
+    sudo apt install openjdk-25-jdk unzip   # the JDK is already there after chapter 0
     mkdir -p ~/Android/Sdk/cmdline-tools && cd ~/Android/Sdk/cmdline-tools
     unzip ~/Downloads/commandlinetools-linux-*_latest.zip   # creates a folder cmdline-tools
     mv cmdline-tools latest
@@ -54,12 +54,12 @@ Download the **Command line tools only** archive for your system from the bottom
 
 === "Windows"
 
-    Install **Temurin 21** from [adoptium.net](https://adoptium.net) (or `winget install EclipseAdoptium.Temurin.21.JDK`). Extract the zip so that `sdkmanager.bat` ends up at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`. Set the user environment variable `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk` and add `%ANDROID_HOME%\cmdline-tools\latest\bin`, `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\emulator` to the user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*). Open a new terminal; the commands below are the same, with `sdkmanager.bat` and `avdmanager.bat`.
+    Use the **Temurin 25** from chapter 0 (or `winget install EclipseAdoptium.Temurin.25.JDK`). Extract the zip so that `sdkmanager.bat` ends up at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`. Set the user environment variable `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk` and add `%ANDROID_HOME%\cmdline-tools\latest\bin`, `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\emulator` to the user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*). Open a new terminal; the commands below are the same, with `sdkmanager.bat` and `avdmanager.bat`.
 
 === "macOS"
 
     ```bash
-    brew install --cask temurin@21
+    brew install --cask temurin@25        # already there after chapter 0
     mkdir -p ~/Library/Android/sdk/cmdline-tools && cd ~/Library/Android/sdk/cmdline-tools
     unzip ~/Downloads/commandlinetools-mac-*_latest.zip && mv cmdline-tools latest
     ```
@@ -75,18 +75,18 @@ Now install the parts of the SDK. On an ARM computer (an Apple Silicon Mac), wri
 
 ```bash
 sdkmanager --licenses                       # read and accept with y
-sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
-  "emulator" "system-images;android-36;google_apis;x86_64"
+sdkmanager --install "platform-tools" "platforms;android-37" \
+  "emulator" "system-images;android-37;google_apis;x86_64"
 adb version
 ```
 
-Gradle downloads further parts (another build-tools version, an NDK) by itself during the first build, once the licences are accepted. If a project asks for a newer platform, `sdkmanager --list` shows what exists.
+Android 17 is API level 37, which Capacitor 9 compiles against. Gradle downloads further parts (the build tools, an older platform a Flutter project asks for, an NDK) by itself during the first build, once the licences are accepted. `sdkmanager --list` shows what exists.
 
 !!! warning "Pitfall: the `latest` folder"
     The tools must sit in `cmdline-tools/latest/bin`, not in `cmdline-tools/bin` and not in `cmdline-tools/latest/cmdline-tools/bin`. With any other layout `sdkmanager` complains that it cannot find the SDK root, and `flutter doctor` reports *cmdline-tools component is missing*. `ANDROID_HOME` points to the SDK root (`~/Android/Sdk`), never to the tools folder.
 
 !!! warning "Pitfall: the JDK and Gradle"
-    Each Android project fixes its Gradle version in `android/gradle/wrapper/gradle-wrapper.properties`, and Gradle can only run on JDKs it knows. Gradle below 9.1 does not run on Java 25 and stops with *Unsupported class file major version 69*. Capacitor 8 projects use Gradle 8.14 and compile for Java 21, so they need a JDK 21. Set it for Gradle with `export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` in `~/.bashrc`; the amade projects are not affected, because their build asks for a Java 25 *toolchain* and finds the JDK 25 by itself (chapter 0). Flutter has its own setting: `flutter config --jdk-dir /usr/lib/jvm/java-21-openjdk-amd64`.
+    Each Android project fixes its Gradle version in `android/gradle/wrapper/gradle-wrapper.properties`, and Gradle can only run on JDKs it knows. This appendix uses **JDK 25** throughout, which needs **Gradle 9.1 or newer**: Capacitor 9 projects come with Gradle 9.8 and the Android Gradle Plugin 9.4, and current Flutter projects with Gradle 9 as well. An older project (Capacitor 8 used Gradle 8.14) stops with *Unsupported class file major version 69*. Do not install an old JDK for it; update its Gradle wrapper instead: for Capacitor with `npx cap migrate` (see [Upgrading from Capacitor 8](#upgrading-from-capacitor-8)), otherwise by setting a newer version in `distributionUrl` of `gradle-wrapper.properties`.
 
 !!! info "Behind the scenes: the new `android` command"
     Google now also offers the [Android CLI](https://developer.android.com/tools/agents/android-cli), one command `android` with subcommands such as `android sdk install` and `android emulator create`, written with AI coding agents and CI in mind. It works on the same SDK folder as `sdkmanager` and `avdmanager`. This appendix keeps the older tools because Flutter, Capacitor and most guides still use them, and they come with the command-line tools you just installed.
@@ -109,7 +109,7 @@ Gradle downloads further parts (another build-tools version, an NDK) by itself d
     brew install --cask android-studio
     ```
 
-On the first start the setup wizard installs the SDK into `~/Android/Sdk` (Windows: `%LOCALAPPDATA%\Android\Sdk`, macOS: `~/Library/Android/sdk`) and offers to create an emulator. Then open *More Actions → SDK Manager → SDK Tools* and also tick **Android SDK Command-line Tools (latest)**: Flutter needs them, and so do the commands in the rest of this appendix. Set `ANDROID_HOME` and the `PATH` as shown above, so that the terminal finds the same SDK as the IDE.
+On the first start the setup wizard installs the SDK into `~/Android/Sdk` (Windows: `%LOCALAPPDATA%\Android\Sdk`, macOS: `~/Library/Android/sdk`) and offers to create an emulator. Then open *More Actions → SDK Manager → SDK Tools* and also tick **Android SDK Command-line Tools (latest)**: Flutter needs them, and so do the commands in the rest of this appendix. Set `ANDROID_HOME` and the `PATH` as shown above, so that the terminal finds the same SDK as the IDE. Capacitor 9 projects need Android Studio 2026.1.4 or newer.
 
 ## The emulator and KVM
 
@@ -131,20 +131,20 @@ Then create a virtual phone (an *AVD*) and start it:
 
 ```bash
 avdmanager list device -c                           # profiles: pixel_8, pixel_8_pro, ...
-avdmanager create avd -n pixel8_api36 -d pixel_8 \
-  -k "system-images;android-36;google_apis;x86_64"
+avdmanager create avd -n pixel8_api37 -d pixel_8 \
+  -k "system-images;android-37;google_apis;x86_64"
 emulator -list-avds
-emulator -avd pixel8_api36 &
+emulator -avd pixel8_api37 &
 adb devices                                         # emulator-5554   device
 ```
 
 Inside the emulator, `localhost` is the phone itself. A server running on your computer, for example the backend of your app on port 8080, is at **`http://10.0.2.2:8080/`**.
 
 !!! warning "Pitfall: a black or crashing emulator window"
-    The emulator draws with the graphics card by default. On laptops with two GPUs or with the nouveau driver this can give a black window or a crash at start. Start it with software rendering instead: `emulator -avd pixel8_api36 -gpu swiftshader_indirect`. It costs a little speed, nothing else.
+    The emulator draws with the graphics card by default. On laptops with two GPUs or with the nouveau driver this can give a black window or a crash at start. Start it with software rendering instead: `emulator -avd pixel8_api37 -gpu swiftshader_indirect`. It costs a little speed, nothing else.
 
 !!! tip "Tip: typing on the computer keyboard"
-    If keys typed on the computer do not reach the emulator, set `hw.keyboard=yes` in `~/.android/avd/pixel8_api36.avd/config.ini` and restart it.
+    If keys typed on the computer do not reach the emulator, set `hw.keyboard=yes` in `~/.android/avd/pixel8_api37.avd/config.ini` and restart it.
 
 !!! info "Behind the scenes: amadeOS inside QEMU"
     If amadeOS itself runs in a virtual machine (for example with the `run-qemu.sh` script of the amadeos repository), the emulator needs *nested* virtualisation: the host must pass the processor through (`-cpu host`) and allow nesting (`cat /sys/module/kvm_intel/parameters/nested` prints `Y`, or `kvm_amd` on AMD). A real phone over USB is often the simpler choice there.
@@ -214,7 +214,7 @@ Open a new terminal, connect Flutter to the SDK and the JDK, and let it check ev
 
 ```bash
 flutter config --android-sdk "$ANDROID_HOME"
-flutter config --jdk-dir /usr/lib/jvm/java-21-openjdk-amd64   # or leave out with Android Studio
+flutter config --jdk-dir /usr/lib/jvm/java-25-openjdk-amd64   # or leave out with Android Studio
 flutter doctor --android-licenses
 flutter doctor
 ```
@@ -226,7 +226,7 @@ A first app, on the running emulator:
 ```bash
 flutter create --org eu.example hello_flutter
 cd hello_flutter
-flutter emulators                         # the AVDs; flutter emulators --launch pixel8_api36 starts one
+flutter emulators                         # the AVDs; flutter emulators --launch pixel8_api37 starts one
 flutter devices                           # emulator-5554, your phone, linux, chrome ...
 flutter run -d emulator-5554
 ```
@@ -268,6 +268,8 @@ Here the app is a web application: Angular for the structure, Ionic's components
     brew install node      # or nvm, as on Linux
     ```
 
+This appendix uses **Capacitor 9**, which needs Node 24 or newer, compiles for Android 17 (API 37, minimum API 26) and builds with Gradle 9.8 on JDK 25.
+
 Then the Ionic CLI and a first app:
 
 ```bash
@@ -303,6 +305,20 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 `npx cap open android` opens the project in Android Studio instead. On Linux, Capacitor looks for it at `/usr/local/android-studio/bin/studio.sh`; if yours is elsewhere, tell it with `export CAPACITOR_ANDROID_STUDIO_PATH="$HOME/android-studio/bin/studio.sh"`. With the Toolbox, use the path of the launcher script the Toolbox shows in its settings.
 
+### Upgrading from Capacitor 8
+
+A project still on Capacitor 8 (Gradle 8.14, Android API 36) moves to Capacitor 9 with these commands; `migrate` updates the dependencies, the Gradle wrapper, the Android Gradle Plugin and the SDK levels:
+
+```bash
+npm i -D @capacitor/cli@latest
+npx cap migrate
+npm run build && npx cap sync
+```
+
+Check the result with `git diff` and the [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0), which lists the few manual steps. Community plugins need versions made for Capacitor 9.
+
+### The daily cycle
+
 The cycle to remember: **change web code → `npm run build` → `npx cap sync` → run.** Forgetting `sync` is the most common reason why the phone still shows the old version. After adding a Capacitor plugin with `npm install`, `npx cap sync` is needed too, because it copies the plugin's native code into `android/`.
 
 !!! tip "Tip: debugging the WebView"
@@ -329,14 +345,14 @@ Both reach the same phone features through plugins, and both need the same Andro
 
 Apple's tools run only on macOS. Neither stack can build, sign or start an iOS app on amadeOS, and there is no iPhone simulator for Linux. What works is a division of labour: write and test the shared code on amadeOS with Android and the browser, push it with Git, and build the iOS app on a Mac.
 
-On the Mac: **Xcode** from the App Store, then `sudo xcodebuild -runFirstLaunch`. Flutter: `flutter run` on the iOS simulator, plus CocoaPods (`brew install cocoapods`) for plugins that still need it. Capacitor: `npx cap add ios`, `npx cap sync ios`, `npx cap open ios`. Installing on a real iPhone needs an Apple ID in Xcode, a paid Apple developer account for distribution. A hosted macOS build machine (for example a macOS runner on GitHub Actions) can build the iOS app without a Mac on your desk, but signing still needs Apple's certificates.
+On the Mac: **Xcode** from the App Store, then `sudo xcodebuild -runFirstLaunch`. Flutter: `flutter run` on the iOS simulator, plus CocoaPods (`brew install cocoapods`) for plugins that still need it. Capacitor 9 uses only the Swift Package Manager for iOS, no CocoaPods: `npx cap add ios`, `npx cap sync ios`, `npx cap open ios`. Installing on a real iPhone needs an Apple ID in Xcode, a paid Apple developer account for distribution. A hosted macOS build machine (for example a macOS runner on GitHub Actions) can build the iOS app without a Mac on your desk, but signing still needs Apple's certificates.
 
 ## When something goes wrong
 
 | Symptom | Cause and remedy |
 |---|---|
 | `sdkmanager`: *Could not determine SDK root*; `flutter doctor`: *cmdline-tools component is missing* | the tools are not in `cmdline-tools/latest/bin`, or `ANDROID_HOME` points to the wrong folder; see [the `latest` folder](#the-android-sdk-from-the-command-line) |
-| *Unsupported class file major version 69* | Gradle older than 9.1 runs on Java 25; give it a JDK 21 (`JAVA_HOME`, `flutter config --jdk-dir`) |
+| *Unsupported class file major version 69* | an older project's Gradle (below 9.1) runs on Java 25; update its Gradle wrapper (`npx cap migrate` for Capacitor 8 projects) |
 | `emulator`: */dev/kvm permission denied* or *KVM is not installed* | `sudo usermod -aG kvm $USER` and log in again; virtualisation switched on in the firmware |
 | emulator window black, or it closes at once | `-gpu swiftshader_indirect` |
 | `adb devices`: `unauthorized` or `no permissions` | accept the prompt on the phone; install `android-sdk-platform-tools-common` and reconnect |
