@@ -25,7 +25,7 @@ You can build Android apps with only the command-line tools and an editor, or in
 | | Command line + VS Code | Android Studio |
 |---|---|---|
 | Download | about 150 MB, plus the SDK parts you choose | about 1.6 GB, plus the SDK |
-| SDK and emulators | `sdkmanager`, `avdmanager`, `emulator` | *SDK Manager* and *Device Manager*, with a wizard on first start |
+| SDK and emulators | `android sdk`, `android emulator` | *SDK Manager* and *Device Manager*, with a wizard on first start |
 | JDK | the JDK 25 from chapter 0 | its own, inside the installation |
 | Good for | Flutter and Ionic work, where nearly all code is Dart or TypeScript; scripts and CI, which use exactly these commands | native Java or Kotlin code in a plugin, Logcat with filters, the layout inspector, the profiler, signing wizards |
 | Memory | VS Code plus Gradle | Android Studio alone wants 8 GB of RAM, 16 GB is comfortable |
@@ -54,7 +54,7 @@ Download the **Command line tools only** archive for your system from the bottom
 
 === "Windows"
 
-    Use the **Temurin 25** from chapter 0 (or `winget install EclipseAdoptium.Temurin.25.JDK`). Extract the zip so that `sdkmanager.bat` ends up at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`. Set the user environment variable `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk` and add `%ANDROID_HOME%\cmdline-tools\latest\bin`, `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\emulator` to the user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*). Open a new terminal; the commands below are the same, with `sdkmanager.bat` and `avdmanager.bat`.
+    Use the **Temurin 25** from chapter 0 (or `winget install EclipseAdoptium.Temurin.25.JDK`). Extract the zip so that its `bin` folder ends up at `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin`. Set the user environment variable `ANDROID_HOME` to `%LOCALAPPDATA%\Android\Sdk` and add `%ANDROID_HOME%\cmdline-tools\latest\bin`, `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\emulator` to the user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*). Open a new terminal; the commands below are the same.
 
 === "macOS"
 
@@ -71,25 +71,25 @@ Download the **Command line tools only** archive for your system from the bottom
     export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
     ```
 
-Now install the parts of the SDK. On an ARM computer (an Apple Silicon Mac), write `arm64-v8a` instead of `x86_64`:
+The archive contains the **Android CLI**, one command `android` for the whole SDK. Install the parts you need with it. The last package is the system image for the emulator; on an ARM computer (an Apple Silicon Mac) write `arm64-v8a` instead of `x86_64`:
 
 ```bash
-sdkmanager --licenses                       # read and accept with y
-sdkmanager --install "platform-tools" "platforms;android-37" \
-  "emulator" "system-images;android-37;google_apis;x86_64"
+android sdk install platform-tools emulator platforms/android-37 \
+  system-images/android-37/google_apis/x86_64
+android sdk list                    # what is installed; android sdk list --all shows everything available
 adb version
 ```
 
-Android 17 is API level 37, which Capacitor 9 compiles against. Gradle downloads further parts (the build tools, an older platform a Flutter project asks for, an NDK) by itself during the first build, once the licences are accepted. `sdkmanager --list` shows what exists.
+Android 17 is API level 37, which Capacitor 9 compiles against. Packages are named as paths with slashes (`platforms/android-37`, `build-tools/37.0.0`); the old names with semicolons (`platforms;android-37`) are still understood. Gradle downloads further parts (the build tools, an older platform a Flutter project asks for, an NDK) by itself during the first build. `android sdk update` brings everything up to date later. If `android` picks another SDK folder than `ANDROID_HOME`, give it the folder with `android --sdk="$ANDROID_HOME" sdk ...`.
 
 !!! warning "Pitfall: the `latest` folder"
-    The tools must sit in `cmdline-tools/latest/bin`, not in `cmdline-tools/bin` and not in `cmdline-tools/latest/cmdline-tools/bin`. With any other layout `sdkmanager` complains that it cannot find the SDK root, and `flutter doctor` reports *cmdline-tools component is missing*. `ANDROID_HOME` points to the SDK root (`~/Android/Sdk`), never to the tools folder.
+    The tools must sit in `cmdline-tools/latest/bin`, not in `cmdline-tools/bin` and not in `cmdline-tools/latest/cmdline-tools/bin`. With any other layout the tools cannot find the SDK root, and `flutter doctor` reports *cmdline-tools component is missing*. `ANDROID_HOME` points to the SDK root (`~/Android/Sdk`), never to the tools folder.
 
 !!! warning "Pitfall: the JDK and Gradle"
     Each Android project fixes its Gradle version in `android/gradle/wrapper/gradle-wrapper.properties`, and Gradle can only run on JDKs it knows. This appendix uses **JDK 25** throughout, which needs **Gradle 9.1 or newer**: Capacitor 9 projects come with Gradle 9.8 and the Android Gradle Plugin 9.4, and current Flutter projects with Gradle 9 as well. An older project (Capacitor 8 used Gradle 8.14) stops with *Unsupported class file major version 69*. Do not install an old JDK for it; update its Gradle wrapper instead: for Capacitor with `npx cap migrate` (see [Upgrading from Capacitor 8](#upgrading-from-capacitor-8)), otherwise by setting a newer version in `distributionUrl` of `gradle-wrapper.properties`.
 
-!!! info "Behind the scenes: the new `android` command"
-    Google now also offers the [Android CLI](https://developer.android.com/tools/agents/android-cli), one command `android` with subcommands such as `android sdk install` and `android emulator create`, written with AI coding agents and CI in mind. It works on the same SDK folder as `sdkmanager` and `avdmanager`. This appendix keeps the older tools because Flutter, Capacitor and most guides still use them, and they come with the command-line tools you just installed.
+!!! info "Behind the scenes: `sdkmanager` and `avdmanager`"
+    Older guides, and the CONTRIBUTING files of many projects, install the SDK with `sdkmanager` and create emulators with `avdmanager`. Both still come with the command-line tools, but Google has marked them as deprecated: `sdkmanager` now prints a warning and hands the work to the [Android CLI](https://developer.android.com/tools/agents/android-cli), and `sdkmanager --licenses` is no longer needed. Translate such instructions: `sdkmanager --install "platforms;android-37"` becomes `android sdk install platforms/android-37`, `avdmanager create avd` becomes `android emulator create`. The Android CLI was written with AI coding agents and CI in mind as well; `android init` installs its agent skills, which you only need if an agent such as Claude Code drives the Android tools for you.
 
 ## Android Studio instead
 
@@ -127,24 +127,26 @@ If `grep` prints 0, switch on *Intel VT-x* or *AMD-V / SVM* in the firmware setu
 sudo usermod -aG kvm "$USER"
 ```
 
-Then create a virtual phone (an *AVD*) and start it:
+Then create a virtual phone (an *AVD*) and start it. `android emulator create` builds it from a hardware profile:
 
 ```bash
-avdmanager list device -c                           # profiles: pixel_8, pixel_8_pro, ...
-avdmanager create avd -n pixel8_api37 -d pixel_8 \
-  -k "system-images;android-37;google_apis;x86_64"
-emulator -list-avds
-emulator -avd pixel8_api37 &
+android emulator create --list-profiles             # medium_phone, large_desktop, ...
+android emulator create medium_phone                # without a profile: medium_phone
+android emulator list                               # the name of the new device
+android emulator start <name>                       # returns when Android has booted
 adb devices                                         # emulator-5554   device
+android emulator stop <name>
 ```
+
+`android emulator start` is the comfortable way. The emulator program itself is still there and takes the options of the next boxes: `emulator -list-avds` shows the same names, `emulator -avd <name>` starts one.
 
 Inside the emulator, `localhost` is the phone itself. A server running on your computer, for example the backend of your app on port 8080, is at **`http://10.0.2.2:8080/`**.
 
 !!! warning "Pitfall: a black or crashing emulator window"
-    The emulator draws with the graphics card by default. On laptops with two GPUs or with the nouveau driver this can give a black window or a crash at start. Start it with software rendering instead: `emulator -avd pixel8_api37 -gpu swiftshader_indirect`. It costs a little speed, nothing else.
+    The emulator draws with the graphics card by default. On laptops with two GPUs or with the nouveau driver this can give a black window or a crash at start. Start it with software rendering instead: `emulator -avd <name> -gpu swiftshader_indirect`. It costs a little speed, nothing else.
 
 !!! tip "Tip: typing on the computer keyboard"
-    If keys typed on the computer do not reach the emulator, set `hw.keyboard=yes` in `~/.android/avd/pixel8_api37.avd/config.ini` and restart it.
+    If keys typed on the computer do not reach the emulator, set `hw.keyboard=yes` in `~/.android/avd/<name>.avd/config.ini` and restart it.
 
 !!! info "Behind the scenes: amadeOS inside QEMU"
     If amadeOS itself runs in a virtual machine (for example with the `run-qemu.sh` script of the amadeos repository), the emulator needs *nested* virtualisation: the host must pass the processor through (`-cpu host`) and allow nesting (`cat /sys/module/kvm_intel/parameters/nested` prints `Y`, or `kvm_amd` on AMD). A real phone over USB is often the simpler choice there.
@@ -215,7 +217,7 @@ Open a new terminal, connect Flutter to the SDK and the JDK, and let it check ev
 ```bash
 flutter config --android-sdk "$ANDROID_HOME"
 flutter config --jdk-dir /usr/lib/jvm/java-25-openjdk-amd64   # or leave out with Android Studio
-flutter doctor --android-licenses
+flutter doctor --android-licenses         # accept if asked; newer SDKs need no licence step
 flutter doctor
 ```
 
@@ -226,7 +228,7 @@ A first app, on the running emulator:
 ```bash
 flutter create --org eu.example hello_flutter
 cd hello_flutter
-flutter emulators                         # the AVDs; flutter emulators --launch pixel8_api37 starts one
+flutter emulators                         # the AVDs; flutter emulators --launch <name> starts one
 flutter devices                           # emulator-5554, your phone, linux, chrome ...
 flutter run -d emulator-5554
 ```
@@ -351,7 +353,7 @@ On the Mac: **Xcode** from the App Store, then `sudo xcodebuild -runFirstLaunch`
 
 | Symptom | Cause and remedy |
 |---|---|
-| `sdkmanager`: *Could not determine SDK root*; `flutter doctor`: *cmdline-tools component is missing* | the tools are not in `cmdline-tools/latest/bin`, or `ANDROID_HOME` points to the wrong folder; see [the `latest` folder](#the-android-sdk-from-the-command-line) |
+| `android sdk`: no SDK found; `flutter doctor`: *cmdline-tools component is missing* | the tools are not in `cmdline-tools/latest/bin`, or `ANDROID_HOME` points to the wrong folder; see [the `latest` folder](#the-android-sdk-from-the-command-line) |
 | *Unsupported class file major version 69* | an older project's Gradle (below 9.1) runs on Java 25; update its Gradle wrapper (`npx cap migrate` for Capacitor 8 projects) |
 | `emulator`: */dev/kvm permission denied* or *KVM is not installed* | `sudo usermod -aG kvm $USER` and log in again; virtualisation switched on in the firmware |
 | emulator window black, or it closes at once | `-gpu swiftshader_indirect` |
